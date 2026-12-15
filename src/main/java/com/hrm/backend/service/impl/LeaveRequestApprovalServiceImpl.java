@@ -21,7 +21,6 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.math.BigDecimal;
 import java.time.OffsetDateTime;
 import java.util.Set;
 import java.util.stream.Collectors;
@@ -53,10 +52,6 @@ public class LeaveRequestApprovalServiceImpl implements LeaveRequestApprovalServ
         LeaveBalance balance = leaveBalances.findForUpdate(request.getEmployee().getId(), request.getLeaveType().getId(),
                         (short) request.getStartDate().getYear())
                 .orElseThrow(() -> conflict("LEAVE_BALANCE_NOT_FOUND", "Không tìm thấy số dư phép của nhân viên."));
-        BigDecimal remainingDays = balance.getAllocatedDays().subtract(balance.getUsedDays());
-        if (remainingDays.compareTo(request.getRequestedDays()) < 0) {
-            throw conflict("LEAVE_BALANCE_INSUFFICIENT", "Số dư phép hiện tại không đủ để duyệt đơn này.");
-        }
 
         OffsetDateTime reviewedAt = OffsetDateTime.now();
         balance.setUsedDays(balance.getUsedDays().add(request.getRequestedDays()));
