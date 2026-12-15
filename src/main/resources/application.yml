@@ -19,6 +19,9 @@ spring:
     enabled: true
     locations: classpath:db/migration
     baseline-on-migrate: true
+    # V6/V7 đã được áp dụng trên DB test nhưng chưa có trong repo.
+    # Bỏ qua migration "missing"/"future" để backend vẫn khởi động được.
+    ignore-migration-patterns: "*:missing,*:future"
 
   jackson:
     time-zone: UTC
