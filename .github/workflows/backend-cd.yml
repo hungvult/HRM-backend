@@ -83,11 +83,17 @@ jobs:
     runs-on: ubuntu-latest
     needs: docker
 
+    # Short-lived GITHUB_TOKEN for pulling the image on the VPS (no expiring PAT).
+    permissions:
+      contents: read
+      packages: read
+
     steps:
       - name: Deploy backend to VPS
         uses: appleboy/ssh-action@v1.2.5
         env:
-          GHCR_PAT: ${{ secrets.GHCR_PAT }}
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GHCR_USER: ${{ github.actor }}
           CONTAINER_NAME: ${{ needs.docker.outputs.container_name }}
           ENV_FILE: ${{ needs.docker.outputs.env_file }}
           HOST_PORT: ${{ needs.docker.outputs.host_port }}
@@ -99,7 +105,7 @@ jobs:
           username: ${{ secrets.VPS_USER }}
           key: ${{ secrets.VPS_SSH_KEY }}
           port: 22
-          envs: GHCR_PAT,CONTAINER_NAME,ENV_FILE,HOST_PORT,IMAGE_TAG,IMAGE_SHA,NETWORK_NAME
+          envs: GHCR_TOKEN,GHCR_USER,CONTAINER_NAME,ENV_FILE,HOST_PORT,IMAGE_TAG,IMAGE_SHA,NETWORK_NAME
           script_stop: true
           script: |
             set -e
@@ -117,8 +123,8 @@ jobs:
             echo "========================================"
 
             echo "Logging in to GHCR..."
-            echo "$GHCR_PAT" | docker login ghcr.io \
-              --username hungvult \
+            echo "$GHCR_TOKEN" | docker login ghcr.io \
+              --username "$GHCR_USER" \
               --password-stdin
 
             echo "Pulling backend image..."
@@ -158,8 +164,12 @@ jobs:
               fi
               sleep 5
             done
+
+            docker ps --filter name="$CONTAINER_NAME"
             if [ "$ready" != true ]; then
               echo "Backend did not become ready; deployment failed." >&2
+              docker logs "$CONTAINER_NAME" --tail 100 || true
+              docker logout ghcr.io || true
               exit 1
             fi
 
