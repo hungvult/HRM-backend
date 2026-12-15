@@ -19,6 +19,41 @@ import static org.mockito.Mockito.when;
 class CompanyEgressIpWifiVerifierTest {
 
     @Test
+    void verify_rejectsForgedCompanyPrefixEvenWhenNginxIsTrusted() {
+        AttendanceProperties properties = new AttendanceProperties();
+        AttendanceProperties.TrustedWifiSource source = new AttendanceProperties.TrustedWifiSource();
+        source.setCidr("203.0.113.0/24");
+        source.setWifiNetworkId(8L);
+        AttendanceProperties.TrustedProxy proxy = new AttendanceProperties.TrustedProxy();
+        proxy.setCidr("172.20.0.2/32");
+        properties.setTrustedSources(List.of(source));
+        properties.setTrustedProxies(List.of(proxy));
+        HttpServletRequest request = mock(HttpServletRequest.class);
+        when(request.getRemoteAddr()).thenReturn("172.20.0.2");
+        when(request.getHeader("X-Forwarded-For")).thenReturn("203.0.113.24, 198.51.100.99");
+        AuthException exception = assertThrows(AuthException.class,
+                () -> new CompanyEgressIpWifiVerifier(properties, mock(WorkLocationWifiNetworkRepository.class)).verify(request));
+        assertEquals("ATTENDANCE_INVALID_COMPANY_WIFI", exception.getCode());
+    }
+
+    @Test
+    void verify_rejectsEmptyForwardedHopInsteadOfTreatingItAsLoopback() {
+        AttendanceProperties properties = new AttendanceProperties();
+        AttendanceProperties.TrustedWifiSource source = new AttendanceProperties.TrustedWifiSource();
+        source.setCidr("127.0.0.0/8");
+        source.setWifiNetworkId(8L);
+        AttendanceProperties.TrustedProxy proxy = new AttendanceProperties.TrustedProxy();
+        proxy.setCidr("172.20.0.2/32");
+        properties.setTrustedSources(List.of(source));
+        properties.setTrustedProxies(List.of(proxy));
+        HttpServletRequest request = mock(HttpServletRequest.class);
+        when(request.getRemoteAddr()).thenReturn("172.20.0.2");
+        when(request.getHeader("X-Forwarded-For")).thenReturn("203.0.113.24,");
+        assertThrows(AuthException.class,
+                () -> new CompanyEgressIpWifiVerifier(properties, mock(WorkLocationWifiNetworkRepository.class)).verify(request));
+    }
+
+    @Test
     void verify_usesTcpSourceAddressWhenRequestDoesNotComeFromTrustedProxy() {
         AttendanceProperties properties = new AttendanceProperties();
         AttendanceProperties.TrustedWifiSource source = new AttendanceProperties.TrustedWifiSource();

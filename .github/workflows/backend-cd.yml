@@ -110,6 +110,14 @@ jobs:
           script: |
             set -e
 
+            test -r "$ENV_FILE"
+            for field in APP_ATTENDANCE_TRUSTED_SOURCES_0_CIDR APP_ATTENDANCE_TRUSTED_SOURCES_0_WIFI_NETWORK_ID APP_ATTENDANCE_TRUSTED_PROXIES_0_CIDR; do
+              if ! grep -Eq "^${field}=.+" "$ENV_FILE"; then
+                echo "Missing attendance configuration: $field" >&2
+                exit 1
+              fi
+            done
+
             echo "========================================"
             echo "Starting HRM Backend deployment: $IMAGE_TAG"
             echo "========================================"
@@ -144,8 +152,6 @@ jobs:
               -e APP_ATTENDANCE_TRUSTED_SOURCES_2_WIFI_NETWORK_ID=2 \
               -e APP_ATTENDANCE_TRUSTED_SOURCES_3_CIDR=104.28.205.70/32 \
               -e APP_ATTENDANCE_TRUSTED_SOURCES_3_WIFI_NETWORK_ID=2 \
-              -e APP_ATTENDANCE_TRUSTED_SOURCES_4_CIDR=118.70.99.231/32 \
-              -e APP_ATTENDANCE_TRUSTED_SOURCES_4_WIFI_NETWORK_ID=2 \
               ghcr.io/hungvult/hrm-backend:$IMAGE_SHA
 
             echo "Waiting for backend readiness..."

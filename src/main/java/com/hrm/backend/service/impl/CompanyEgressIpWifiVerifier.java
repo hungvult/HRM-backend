@@ -46,11 +46,21 @@ public class CompanyEgressIpWifiVerifier implements CompanyWifiVerifier {
         if (forwardedFor == null || forwardedFor.isBlank()) {
             return remoteAddress;
         }
-        String clientAddress = forwardedFor.split(",", 2)[0].trim();
-        return parseSourceAddress(clientAddress);
+        // nginx appends its TCP peer to XFF. Walk from the trusted side and stop
+        // at the first untrusted hop; a client-controlled prefix is not evidence.
+        String[] hops = forwardedFor.split(",", -1);
+        InetAddress clientAddress = remoteAddress;
+        for (int i = hops.length - 1; i >= 0; i--) {
+            InetAddress currentHop = clientAddress;
+            if (properties.getTrustedProxies().stream()
+                    .noneMatch(proxy -> contains(proxy.getCidr(), currentHop))) break;
+            clientAddress = parseSourceAddress(hops[i].trim());
+        }
+        return clientAddress;
     }
 
     private InetAddress parseSourceAddress(String remoteAddress) {
+        if (remoteAddress == null || remoteAddress.isBlank()) throw invalidWifi();
         try {
             return InetAddress.getByName(remoteAddress);
         } catch (UnknownHostException ex) {
